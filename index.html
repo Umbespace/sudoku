@@ -12,7 +12,9 @@
 <link rel="icon" href="icona.png">
 <title>Sudoku</title>
 <style>
-:root{--s:360px;--c:calc(var(--s)/9);--ink:#1e1e1e;--ivory:#f9f6f0;--gold:#c9a45c;--bronze:#86601f;--red:#b8322a;
+:root{--s:360px;--c:calc(var(--s)/9);
+  /* colori dei numeri: dati all'inizio (--giv, altezza --gs) e messi dal giocatore (--usr) */
+  --giv:#4d4943;--gs:.56;--usr:#86601f;--ink:#1e1e1e;--ivory:#f9f6f0;--gold:#c9a45c;--bronze:#86601f;--red:#b8322a;
   --ui:-apple-system,system-ui,"Helvetica Neue",sans-serif;--serif:Didot,"Bodoni 72",Georgia,serif;
   /* numeri del giocatore e del tastierino: carattere diritto e molto leggibile */
   --num:"Avenir Next","Avenir","Segoe UI",Roboto,system-ui,sans-serif}
@@ -47,18 +49,20 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 #board{position:relative;width:var(--s);height:var(--s);display:grid;grid-template:repeat(9,1fr)/repeat(9,1fr);
   background:var(--ivory);border-radius:10px;overflow:hidden;touch-action:none;
   box-shadow:0 0 0 1.5px var(--gold),0 14px 40px rgba(0,0,0,.55)}
-.cell{position:relative;display:grid;place-items:center;min-width:0;min-height:0;color:var(--bronze);
+.cell{position:relative;display:grid;place-items:center;min-width:0;min-height:0;color:var(--giv);
   border-right:1px solid rgba(30,30,30,.16);border-bottom:1px solid rgba(30,30,30,.16);
-  font:500 calc(var(--c)*.6)/1 var(--ui);transition:background-color .15s}
+  font:500 calc(var(--c)*var(--gs))/1 var(--ui);transition:background-color .15s}
 .cell.br{border-right:2px solid rgba(30,30,30,.78)}
 .cell.bb{border-bottom:2px solid rgba(30,30,30,.78)}
 .cell.lc{border-right:0}.cell.lr{border-bottom:0}
 .cell .d{display:block}
-.cell.u{color:var(--ink);font:600 calc(var(--c)*.74)/1 var(--num)}
+.cell.u{color:var(--usr);font:600 calc(var(--c)*.74)/1 var(--num)}
 .cell.peer{background:#f0e8d5}
 .cell.same{background:#e7d3a2}
 .cell.clash{background:#f3d9d2}
 .cell.sel{background:#dcc184}
+/* numero oro su fondo oro: un oro più scuro, per leggerlo bene */
+.cell.u.sel:not(.bad),.cell.u.same:not(.bad){color:#6a4b12}
 .cell.bad{color:var(--red)}
 .cell.bad:not(.sel){background:#f6e0d9}
 .n{position:absolute;inset:5%;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);
@@ -122,8 +126,8 @@ body.notes #pad b{color:var(--gold);font-size:22px}
 .hb li{margin:0 0 6px}
 .hb b{color:var(--ivory);font-weight:600}
 .hb .k{display:inline-grid;place-items:center;width:1.45em;height:1.45em;border-radius:4px;background:var(--ivory);vertical-align:-.32em;
-  margin:0 1px;font:500 .95em/1 var(--ui);color:var(--bronze)}
-.hb .k.u{color:var(--ink);font:600 1.12em/1 var(--num)}
+  margin:0 1px;font:500 .9em/1 var(--ui);color:var(--giv)}
+.hb .k.u{color:var(--usr);font:600 1.12em/1 var(--num)}
 .hb .k.bad{background:#f6e0d9;color:var(--red);font:600 1.12em/1 var(--num)}
 .hb .k.cl{background:#f3d9d2}
 .hb .k.nt{font:500 .6em/1 var(--ui);width:2.55em;height:2.55em;vertical-align:-.55em;color:#6f685d;letter-spacing:.08em}
@@ -188,13 +192,14 @@ body.notes #pad b{color:var(--gold);font-size:22px}
       Ogni partita ha <b>una sola soluzione</b> e ci si arriva ragionando: non serve mai tirare a indovinare.</p>
     <h3>Mettere un numero</h3>
     <p>Tocca una casella vuota, poi il numero in basso. Per toglierlo tocca <b>Cancella</b>, oppure di nuovo lo stesso numero.
-      I numeri dati all'inizio <span class="k">7</span> sono color oro e non si possono cambiare; quelli che metti tu <span class="k u">7</span> sono neri e più grandi.</p>
+      I numeri dati all'inizio <span class="k">7</span> sono grigio scuro e un po' più piccoli, e non si possono cambiare; quelli che metti tu <span class="k u">7</span> sono color oro e più grandi.</p>
     <h3>Cosa ti aiuta a vedere</h3>
     <ul>
       <li>Toccando una casella si colorano la sua riga, la sua colonna e il suo riquadro; in oro si accendono gli stessi numeri nel resto della griglia.</li>
       <li>Un numero sbagliato diventa rosso <span class="k bad">4</span> e conta come errore; se nella stessa riga, colonna o riquadro c'è già quel numero, si colora di rosa <span class="k cl">4</span>.</li>
       <li>Sotto ogni numero del tastierino c'è quanti ne restano da mettere. Quando sono tutti al loro posto, il numero si spegne.</li>
-      <li>Quando completi una riga, una colonna o un riquadro, un'onda dorata lo festeggia.</li>
+      <li>Quando completi una riga, una colonna o un riquadro, un'onda dorata e un accordo lo festeggiano.</li>
+      <li>Quando metti al loro posto tutti e nove gli stessi numeri (per esempio tutti i 3), suona una campanella e i nove numeri si accendono insieme; il loro tasto in basso si spegne.</li>
     </ul>
     <h3>Le note a matita</h3>
     <p>Tocca <b>Note</b> (diventa «Note: sì»): i numeri si scrivono piccoli <span class="k nt">2 5</span>, come promemoria di quelli possibili in quella casella.
@@ -360,7 +365,9 @@ function audio(){
   try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running')AC.resume()}catch(e){return null}
   return AC;
 }
+const SL=[]; // nella prova automatica: elenco dei suoni chiesti
 function snd(type,delay,vol){
+  if(TEST)SL.push(type);
   const a=audio();if(!a)return;
   const t=a.currentTime+(delay||0),v=vol||1;
   if(!NB){NB=a.createBuffer(1,a.sampleRate*.2,a.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
@@ -379,6 +386,8 @@ function snd(type,delay,vol){
     g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.22*v,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.11);noise(f,g,.12);
   }else if(type==='no')tone('sine',150,85,.3,.14);
   else if(type==='unit'){tone('triangle',784,784,.16,.35);tone('triangle',1175,1175,.14,.45,.09)}
+  else if(type==='serie'){ // tutti e nove i numeri uguali al loro posto: campanella che sale
+    [784,988,1175,1568].forEach((f,k)=>tone('triangle',f,f,.15,.75,k*.075));tone('sine',3136,3136,.045,.9,.3)}
   else if(type==='win')[523,659,784,1047,1319].forEach((f,i)=>tone('triangle',f,f,.2,.55,i*.13));
 }
 
@@ -454,12 +463,20 @@ function anim(e,k,o){if(e&&e.animate&&!TEST)try{e.animate(k,o)}catch(_){}}
 function wiggle(i){anim(cells[i].firstElementChild||cells[i],[{translate:'0'},{translate:'-8% 0'},{translate:'8% 0'},{translate:'0'}],{duration:200,iterations:2})}
 function glow(i){anim(cells[i],flashK,{duration:900,easing:'ease-out'})}
 function pop(i){anim(cells[i].firstElementChild,[{scale:'.4',opacity:0},{scale:'1.15',opacity:1,offset:.6},{scale:'1'}],{duration:260,easing:'ease-out'})}
-function flashUnits(i){
+function celebrate(i,d){ // festa per riga, colonna o riquadro completati, e per i nove numeri uguali tutti al loro posto
   const us=[R[i],9+C[i],18+B[i]].filter(u=>UNITS[u].every(j=>S.val[j]===S.sol[j]));
-  if(!us.length)return;
-  snd('unit',.08);const seen=new Set();
+  const serie=S.val.filter((v,j)=>v===d&&S.sol[j]===d).length===9;
+  if(!us.length&&!serie)return;
+  snd(serie?'serie':'unit',.08);
+  const dist=j=>Math.abs(R[j]-R[i])+Math.abs(C[j]-C[i]),seen=new Set();
   for(const u of us)for(const j of UNITS[u]){if(seen.has(j))continue;seen.add(j);
-    anim(cells[j],flashK,{duration:650,delay:(Math.abs(R[j]-R[i])+Math.abs(C[j]-C[i]))*45,easing:'ease-out'})}
+    anim(cells[j],flashK,{duration:650,delay:dist(j)*45,easing:'ease-out'})}
+  if(serie){
+    for(let j=0;j<81;j++)if(S.val[j]===d){
+      anim(cells[j],flashK,{duration:850,delay:dist(j)*55,easing:'ease-out'});
+      anim(cells[j].firstElementChild,[{scale:'1'},{scale:'1.35'},{scale:'1'}],{duration:520,delay:dist(j)*55,easing:'ease-in-out'})}
+    anim(keys[d-1],[{scale:'1',opacity:1},{scale:'1.35',opacity:1},{scale:'1',opacity:.2}],{duration:700,easing:'ease-out'});
+  }
 }
 function wave(){for(let i=0;i<81;i++){const dl=(R[i]+C[i])*40;
   anim(cells[i],flashK,{duration:700,delay:dl,easing:'ease-out'});
@@ -511,10 +528,10 @@ function win(){
 }
 function snap(){hist.push(S.val.join('')+'|'+S.notes.join(','));if(hist.length>300)hist.shift()}
 function blocked(){if(!S||S.won||busy)return true;if(paused){setPause(false);return true}return false}
-function commit(i,d){ // numero giusto: tolto dalle note dei vicini, festa se chiude riga, colonna o riquadro
+function commit(i,d){ // numero giusto: tolto dalle note dei vicini, festa se chiude riga, colonna, riquadro o i nove numeri uguali
   S.val[i]=d;S.notes[i]=0;const x=1<<(d-1);for(const j of PEERS[i])S.notes[j]&=~x;
   snd('tap');after();pop(i);
-  if(S.val.every((v,j)=>v===S.sol[j]))win();else flashUnits(i);
+  if(S.val.every((v,j)=>v===S.sol[j]))win();else celebrate(i,d);
 }
 function input(d){
   if(blocked())return;
@@ -657,7 +674,23 @@ if(TEST){
     let n=0;while(!S.won&&n++<120)hint();
     if(!S.won)err='gli aiuti non chiudono la partita ('+LV[li].n+')';
     else if(S.val.join('')!==S.sol.join(''))err='gli aiuti sbagliano';}
-  // 5. salvataggio: lo stato si ricostruisce identico
+  // 5. suoni della festa: accordo per riga/colonna/riquadro, campanella per i nove numeri uguali
+  if(!err){newGame(generate(0),0);
+    const i0=S.puz.findIndex(x=>!x),d=S.sol[i0];
+    for(let j=0;j<81;j++)if(j!==i0&&S.sol[j]===d)S.val[j]=d;
+    sel=i0;SL.length=0;input(d);
+    if(!SL.includes('serie'))err='manca il suono dei nove numeri uguali';}
+  if(!err){let ok=false;
+    for(let t=0;t<30&&!ok;t++){newGame(generate(0),0);
+      for(const U of UNITS.slice(0,9)){const vu=U.filter(j=>!S.puz[j]);if(vu.length<2)continue;
+        const last=vu[vu.length-1],d=S.sol[last];
+        if(S.sol.filter((x,j)=>x===d&&(S.val[j]===d||j===last)).length===9)continue; // eviterebbe la campanella
+        for(const j of vu.slice(0,-1))S.val[j]=S.sol[j];
+        if(S.val.filter((v,j)=>v===S.sol[j]).length>=80)continue;
+        sel=last;SL.length=0;input(d);
+        if(!SL.includes('unit'))err='manca il suono della riga completata';ok=true;break}}
+    if(!err&&!ok)err='prova della riga non eseguita'}
+  // 6. salvataggio: lo stato si ricostruisce identico
   if(!err){const copia=JSON.parse(JSON.stringify({S,hist}));if(copia.S.val.join('')!==S.val.join(''))err='salvataggio'}
   document.title=err?'TEST KO: '+err:'TEST OK';
   $('log').textContent=log.join('\n');
