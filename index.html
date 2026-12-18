@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sudoku">
+<meta name="theme-color" content="#1f1d1b">
+<link rel="apple-touch-icon" href="icona.png">
+<link rel="icon" href="icona.png">
+<title>Sudoku</title>
+<style>
+:root{--s:360px;--c:calc(var(--s)/9);--ink:#1e1e1e;--ivory:#f9f6f0;--gold:#c9a45c;--bronze:#86601f;--red:#b8322a;
+  --ui:-apple-system,system-ui,"Helvetica Neue",sans-serif;--serif:Didot,"Bodoni 72",Georgia,serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+/* Il colore pieno sotto la sfumatura serve a Safari su iPhone: lo usa per la fascia sotto la barra in basso,
+   per il «rimbalzo» della pagina e per la striscia vuota delle app aggiunte alla Home. Senza, lì comparirebbe il bianco. */
+html{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#131211}
+body{margin:0;overflow:hidden;overscroll-behavior:none;touch-action:none;
+  position:fixed;inset:0;display:grid;grid-template:"head" auto "area" 1fr "tools" auto "pad" auto/1fr;
+  font-family:var(--ui);color:var(--ivory);
+  background:#131211 radial-gradient(120% 80% at 50% 0%,#37332e 0%,#201e1c 60%,#131211 100%) no-repeat;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{font-family:inherit;touch-action:manipulation;cursor:pointer}
+header{grid-area:head;display:grid;grid-template-columns:48px 1fr 48px;align-items:center;padding:10px 6px 2px}
+h1{margin:0;font:400 17px/1 var(--serif);letter-spacing:.32em;text-indent:.32em;color:var(--gold);text-align:center}
+#stats{margin-top:8px;display:flex;justify-content:center;align-items:center;gap:14px;font:500 12px/1 var(--ui);letter-spacing:.04em;color:#a8a39a}
+#stats b{color:var(--ivory);font-weight:600;font-variant-numeric:tabular-nums}
+#lv{color:var(--gold)}
+/* il tempo è anche il pulsante della pausa */
+#pause{display:inline-flex;align-items:center;gap:5px;margin:-6px 0;padding:6px 10px 6px 8px;border:0;border-radius:99px;
+  background:rgba(201,164,92,.12);color:var(--ivory);font:inherit;letter-spacing:inherit}
+#pause svg.i{width:12px;height:12px;stroke:var(--gold);stroke-width:2.6}
+#pause:active,#pause.on{background:rgba(201,164,92,.3)}
+.ico{width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:12px;background:none;color:var(--gold);padding:0}
+.ico:active{background:rgba(201,164,92,.16)}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#snd.off .w,#snd:not(.off) .x,#pause.on .p,#pause:not(.on) .r{display:none}
+
+#area{grid-area:area;position:relative;min-width:0;min-height:0;overflow:hidden;display:grid;place-items:center}
+#board{position:relative;width:var(--s);height:var(--s);display:grid;grid-template:repeat(9,1fr)/repeat(9,1fr);
+  background:var(--ivory);border-radius:10px;overflow:hidden;touch-action:none;
+  box-shadow:0 0 0 1.5px var(--gold),0 14px 40px rgba(0,0,0,.55)}
+.cell{position:relative;display:grid;place-items:center;min-width:0;min-height:0;color:var(--ink);
+  border-right:1px solid rgba(30,30,30,.16);border-bottom:1px solid rgba(30,30,30,.16);
+  font:400 calc(var(--c)*.66)/1 var(--serif);transition:background-color .15s}
+.cell.br{border-right:2px solid rgba(30,30,30,.78)}
+.cell.bb{border-bottom:2px solid rgba(30,30,30,.78)}
+.cell.lc{border-right:0}.cell.lr{border-bottom:0}
+.cell .d{display:block}
+.cell.u{color:var(--bronze);font:500 calc(var(--c)*.6)/1 var(--ui)}
+.cell.peer{background:#f0e8d5}
+.cell.same{background:#e7d3a2}
+.cell.clash{background:#f3d9d2}
+.cell.sel{background:#dcc184}
+.cell.bad{color:var(--red)}
+.cell.bad:not(.sel){background:#f6e0d9}
+.n{position:absolute;inset:5%;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);
+  font:500 calc(var(--c)*.25)/1 var(--ui);color:#6f685d}
+.n i{font-style:normal;display:grid;place-items:center}
+.n i.hl{color:var(--bronze);font-weight:800}
+#board.hide .cell{color:transparent!important;background:var(--ivory)!important}
+#board.hide .n{visibility:hidden}
+#veil{position:absolute;inset:0;display:grid;place-items:center}
+#veil button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:22px 30px;border-radius:18px;
+  border:1px solid var(--gold);background:rgba(32,30,28,.94);color:var(--gold);box-shadow:0 14px 40px rgba(0,0,0,.4)}
+#veil svg{width:40px;height:40px}
+#veil b{font:400 22px/1 var(--serif);letter-spacing:.06em}
+#veil small{font:500 12px/1 var(--ui);color:#a8a39a}
+
+#tools{grid-area:tools;display:flex;justify-content:center;gap:4px;padding:6px 8px 0}
+#tools button{flex:1;max-width:112px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 2px;
+  border:0;border-radius:12px;background:none;color:var(--gold);font:500 11px/1 var(--ui)}
+#tools button:active{background:rgba(201,164,92,.16)}
+#tools button:disabled{opacity:.35}
+#notes.on{background:rgba(201,164,92,.2);color:#f3dfa8}
+#pad{grid-area:pad;display:grid;grid-template-columns:repeat(9,1fr);gap:2px;padding:4px 6px 10px}
+#pad button{height:clamp(54px,8.6vh,74px);min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+  border:0;border-radius:12px;background:none;color:var(--ivory);padding:0;transition:opacity .2s}
+#pad button:active{background:rgba(201,164,92,.18)}
+#pad b{font:400 clamp(28px,4.3vh,36px)/1 var(--serif);transition:color .2s,font-size .2s}
+#pad small{font:500 10px/1 var(--ui);color:#8d877c;font-variant-numeric:tabular-nums}
+#pad button.done{opacity:.2;pointer-events:none}
+body.notes #pad b{color:var(--gold);font-size:22px}
+
+#toast{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 158px);translate:-50% 0;z-index:1800;
+  width:max-content;max-width:88vw;padding:10px 16px;border-radius:12px;background:rgba(20,19,17,.96);
+  border:1px solid rgba(201,164,92,.5);font-size:14px;line-height:1.35;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
+#toast.on{opacity:1}
+#dlg{position:absolute;inset:0;z-index:2000;display:grid;place-items:center;padding:20px;background:rgba(10,9,8,.74)}
+#dlg>div{width:100%;max-width:350px;text-align:center;padding:26px 22px 20px;border:1px solid var(--gold);border-radius:18px;
+  background:#201e1c;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#dlg h2{margin:0 0 12px;font:400 26px/1.1 var(--serif);color:var(--gold);letter-spacing:.04em}
+#dlg p{margin:0 0 18px;color:#cfc9bd;font-size:15px;line-height:1.5}
+#dlg p b{color:var(--ivory)}
+#dl{display:flex;flex-direction:column;gap:8px;margin:0 0 16px}
+#dl button{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:13px 16px;border-radius:12px;
+  border:1px solid rgba(201,164,92,.4);background:rgba(201,164,92,.05);color:var(--ivory);font:600 16px/1.2 var(--ui);text-align:left}
+#dl button small{color:#a8a39a;font:500 12px/1.3 var(--ui);text-align:right}
+#dl button.last{border-color:var(--gold);background:rgba(201,164,92,.12)}
+#dl button:active{background:rgba(201,164,92,.24)}
+#dl button.how{justify-content:center;gap:7px;margin-top:2px;padding:9px;border:0;background:none;color:var(--gold);font:500 14px/1.2 var(--ui)}
+#dl button.how svg.i{width:18px;height:18px}
+
+/* «Come si gioca» */
+#help{position:absolute;inset:0;z-index:2050;display:grid;place-items:center;background:rgba(10,9,8,.78);
+  padding:calc(env(safe-area-inset-top) + 14px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 14px) calc(env(safe-area-inset-left) + 14px)}
+#help .sheet{width:100%;max-width:540px;max-height:100%;display:flex;flex-direction:column;overflow:hidden;
+  border:1px solid var(--gold);border-radius:18px;background:#201e1c;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#help h2{margin:0;padding:22px 22px 8px;font:400 26px/1.1 var(--serif);color:var(--gold);letter-spacing:.04em;text-align:center}
+.hb{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  padding:2px 22px 10px;color:#d6d0c4;font:400 15px/1.5 var(--ui)}
+.hb h3{margin:18px 0 6px;font:600 11.5px/1 var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+.hb p{margin:0 0 8px}
+.hb ul{margin:0 0 8px;padding-left:18px}
+.hb li{margin:0 0 6px}
+.hb b{color:var(--ivory);font-weight:600}
+.hb .k{display:inline-grid;place-items:center;width:1.45em;height:1.45em;border-radius:4px;background:var(--ivory);vertical-align:-.32em;
+  margin:0 1px;font:400 1.05em/1 var(--serif);color:var(--ink)}
+.hb .k.u{color:var(--bronze);font:500 .95em/1 var(--ui)}
+.hb .k.bad{background:#f6e0d9;color:var(--red);font:500 .95em/1 var(--ui)}
+.hb .k.cl{background:#f3d9d2}
+.hb .k.nt{font:500 .6em/1 var(--ui);width:2.55em;height:2.55em;vertical-align:-.55em;color:#6f685d;letter-spacing:.08em}
+#help .btns{display:flex;justify-content:center;padding:12px 22px 18px;border-top:1px solid rgba(201,164,92,.22)}
+#hok{font:600 15px/1 var(--ui);border-radius:99px;padding:12px 28px;border:1px solid var(--gold);background:var(--gold);color:var(--ink)}
+#dlg .btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+#dlg .btns button{font:600 15px/1 var(--ui);border-radius:99px;padding:12px 18px;border:1px solid rgba(201,164,92,.6);
+  background:none;color:var(--gold)}
+#dlg #dok{background:var(--gold);border-color:var(--gold);color:var(--ink)}
+#fx{position:absolute;inset:0;width:100%;height:100%;z-index:2100;pointer-events:none}
+
+/* iPad e schermi grandi */
+@media (min-width:700px) and (min-height:700px){
+  header{padding-top:16px}h1{font-size:22px}#stats{font-size:14px;gap:22px}
+  #tools{gap:14px}#tools button{font-size:13px}#tools svg.i{width:28px;height:28px}
+  #pad{max-width:760px;width:100%;justify-self:center;gap:6px;padding-bottom:16px}
+  #pad button{height:76px}#pad b{font-size:40px}#pad small{font-size:12px}
+  body.notes #pad b{font-size:28px}
+  #toast{bottom:calc(env(safe-area-inset-bottom) + 200px)}
+}
+/* iPhone in orizzontale: griglia a sinistra, comandi e numeri a destra */
+@media (orientation:landscape) and (max-height:520px){
+  body{grid-template:"area head" auto "area tools" auto "area pad" 1fr/1fr 300px}
+  header{padding:6px 2px 0}
+  h1{font-size:15px}#stats{margin-top:6px;gap:9px;font-size:11px}
+  #tools{padding:2px 4px 0}#tools button{padding:6px 2px;font-size:10px}
+  #pad{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:3px;padding:4px 10px 8px}
+  #pad button{height:auto;flex-direction:row;gap:6px}
+  #pad b{font-size:26px}body.notes #pad b{font-size:20px}
+  #toast{left:calc((100% - 300px)/2);bottom:calc(env(safe-area-inset-bottom) + 12px)}
+}
+</style>
+</head>
+<body>
+<header>
+  <button class="ico" id="help-btn" aria-label="Come si gioca"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.4a2.6 2.6 0 1 1 3.4 2.5c-.6.2-.9.7-.9 1.3v.7"/><path d="M12 16.9v.2"/></svg></button>
+  <div>
+    <h1>SUDOKU</h1>
+    <div id="stats"><span id="lv">—</span><button id="pause" aria-label="Pausa"><svg class="i" viewBox="0 0 24 24"><path class="p" d="M9 6v12M15 6v12"/><path class="r" d="M8 5.5 19 12 8 18.5z"/></svg><b id="tm">00:00</b></button><span>Errori <b id="er">0</b></span></div>
+  </div>
+  <button class="ico" id="snd" aria-label="Suono"><svg class="i" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="m17 9 5 6M22 9l-5 6"/></svg></button>
+</header>
+<div id="area">
+  <div id="board"></div>
+  <div id="veil" hidden><button id="play"><svg class="i" viewBox="0 0 24 24"><path d="M8 5.5 19 12 8 18.5z"/></svg><b>In pausa</b><small>Tocca per riprendere</small></button></div>
+</div>
+<nav id="tools">
+  <button id="new"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Nuova</span></button>
+  <button id="undo"><svg class="i" viewBox="0 0 24 24"><path d="M8 6 3 11l5 5M3 11h11a5 5 0 0 1 0 10h-3"/></svg><span>Annulla</span></button>
+  <button id="erase"><svg class="i" viewBox="0 0 24 24"><path d="M9 20h11M4.8 15.2l8.6-8.6a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L10.6 19.4a2 2 0 0 1-1.4.6H7.8a2 2 0 0 1-1.4-.6l-1.6-1.6a1.8 1.8 0 0 1 0-2.6zM9.5 10.5l5 5"/></svg><span>Cancella</span></button>
+  <button id="notes"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l1.2-4.4L15.8 5a2 2 0 0 1 2.9 0l.3.3a2 2 0 0 1 0 2.9L8.4 18.8 4 20zM14 7l3 3"/></svg><span id="nl">Note: no</span></button>
+  <button id="hint"><svg class="i" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg><span>Aiuto</span></button>
+</nav>
+<div id="pad"></div>
+<div id="toast"></div>
+<div id="dlg" hidden><div><h2 id="dt"></h2><p id="dp"></p><div id="dl"></div><div class="btns"><button id="dno"></button><button id="dok"></button></div></div></div>
+<div id="help" hidden><div class="sheet">
+  <h2>Come si gioca</h2>
+  <div class="hb">
+    <h3>Lo scopo</h3>
+    <p>Riempi la griglia: ogni <b>riga</b>, ogni <b>colonna</b> e ogni <b>riquadro 3×3</b> deve contenere i numeri da 1 a 9, ciascuno una volta sola.
+      Ogni partita ha <b>una sola soluzione</b> e ci si arriva ragionando: non serve mai tirare a indovinare.</p>
+    <h3>Mettere un numero</h3>
+    <p>Tocca una casella vuota, poi il numero in basso. Per toglierlo tocca <b>Cancella</b>, oppure di nuovo lo stesso numero.
+      I numeri dati all'inizio <span class="k">7</span> non si possono cambiare; quelli che metti tu <span class="k u">7</span> sono color bronzo.</p>
+    <h3>Cosa ti aiuta a vedere</h3>
+    <ul>
+      <li>Toccando una casella si colorano la sua riga, la sua colonna e il suo riquadro; in oro si accendono gli stessi numeri nel resto della griglia.</li>
+      <li>Un numero sbagliato diventa rosso <span class="k bad">4</span> e conta come errore; se nella stessa riga, colonna o riquadro c'è già quel numero, si colora di rosa <span class="k cl">4</span>.</li>
+      <li>Sotto ogni numero del tastierino c'è quanti ne restano da mettere. Quando sono tutti al loro posto, il numero si spegne.</li>
+      <li>Quando completi una riga, una colonna o un riquadro, un'onda dorata lo festeggia.</li>
+    </ul>
+    <h3>Le note a matita</h3>
+    <p>Tocca <b>Note</b> (diventa «Note: sì»): i numeri si scrivono piccoli <span class="k nt">2 5</span>, come promemoria di quelli possibili in quella casella.
+      Toccando di nuovo un numero lo togli. Quando metti un numero giusto, sparisce da solo dalle note della sua riga, colonna e riquadro.</p>
+    <h3>I pulsanti</h3>
+    <ul>
+      <li><b>Nuova</b>: scegli il livello e inizi un'altra partita.</li>
+      <li><b>Annulla</b>: torna indietro di una mossa, anche più volte.</li>
+      <li><b>Cancella</b>: toglie il numero o le note della casella.</li>
+      <li><b>Note</b>: scrivi a matita, come sopra.</li>
+      <li><b>Aiuto</b>: se c'è un numero sbagliato lo toglie; altrimenti mette il prossimo numero più facile da trovare e ti dice perché va lì. Gli aiuti usati vengono contati.</li>
+    </ul>
+    <h3>I livelli</h3>
+    <ul>
+      <li><b>Facile</b>: 38 numeri dati. A ogni passo c'è una casella dove può andare un solo numero, o un numero che in una riga, colonna o riquadro ha un posto solo.</li>
+      <li><b>Medio</b>: circa 31 numeri dati. Stessi ragionamenti, ma i passi vanno cercati.</li>
+      <li><b>Difficile</b>: circa 27 numeri dati. Servono le note e i ragionamenti sulle coppie e sugli incroci. Per esempio: se in un riquadro il 4 può stare solo in una riga, il 4 si toglie dal resto di quella riga.</li>
+      <li><b>Esperto</b>: da 23 a 25 numeri dati e catene di ragionamento più lunghe.</li>
+    </ul>
+    <h3>Tempo, pausa e salvataggio</h3>
+    <p>Tocca il <b>tempo in alto</b> per mettere in pausa: i numeri si nascondono e il tempo si ferma. Il gioco va in pausa da solo anche quando esci dall'app.
+      La partita resta salvata: la ritrovi com'era, anche dopo aver chiuso tutto.</p>
+    <h3>Record</h3>
+    <p>Per ogni livello il gioco ricorda le partite vinte e il tempo migliore: li vedi quando tocchi <b>Nuova</b>.</p>
+    <h3>Con la tastiera</h3>
+    <p>Su Mac, o su iPad con la tastiera: numeri da 1 a 9 · frecce per spostarsi · Canc o 0 per cancellare · N note · H aiuto · Spazio pausa · ⌘Z annulla · ? queste istruzioni.</p>
+    <h3>Come un'app, sulla schermata Home</h3>
+    <p>Su iPhone e iPad, in Safari tocca <b>Condividi</b> e poi <b>Aggiungi alla schermata Home</b>. Il Sudoku si apre a tutto schermo e funziona anche senza rete.</p>
+  </div>
+  <div class="btns"><button id="hok">Ho capito</button></div>
+</div></div>
+<canvas id="fx" hidden></canvas>
+<pre id="log" hidden></pre>
+
+<script>
+'use strict';
+const KEY='sudoku-v1',SKEY='sudoku-stat',MKEY='sudoku-muto',LKEY='sudoku-livello';
+const TEST=/[?&]test/.test(location.search);
+const $=id=>document.getElementById(id);
+// livelli: numeri dati in partenza e ragionamento che serve per finire (1 = solo «singoli», 2 = coppie e incroci, 3 = di più)
+const LV=[
+  {k:'facile',n:'Facile',d:'per scaldarsi',giv:38,grade:1},
+  {k:'medio',n:'Medio',d:'meno numeri dati',giv:31,grade:1},
+  {k:'difficile',n:'Difficile',d:'servono coppie e incroci',giv:27,grade:2},
+  {k:'esperto',n:'Esperto',d:'per chi non molla',giv:22,grade:3}];
+
+/* ---------- geometria della griglia ---------- */
+const R=[],C=[],B=[],UNITS=[],PEERS=[],ALL=511;
+for(let i=0;i<81;i++){R[i]=i/9|0;C[i]=i%9;B[i]=(R[i]/3|0)*3+(C[i]/3|0)}
+for(let k=0;k<9;k++)UNITS.push([0,1,2,3,4,5,6,7,8].map(j=>k*9+j));                                     // righe 0-8
+for(let k=0;k<9;k++)UNITS.push([0,1,2,3,4,5,6,7,8].map(j=>j*9+k));                                     // colonne 9-17
+for(let k=0;k<9;k++){const r0=(k/3|0)*3,c0=k%3*3;UNITS.push([0,1,2,3,4,5,6,7,8].map(j=>(r0+(j/3|0))*9+c0+j%3))} // riquadri 18-26
+for(let i=0;i<81;i++){const s=new Set([...UNITS[R[i]],...UNITS[9+C[i]],...UNITS[18+B[i]]]);s.delete(i);PEERS.push([...s])}
+const pc=m=>{let n=0;while(m){m&=m-1;n++}return n};
+const dig=x=>32-Math.clz32(x); // un solo bit acceso → cifra 1..9
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function cands(v){const cd=new Array(81).fill(0);
+  for(let i=0;i<81;i++)if(!v[i]){let m=ALL;for(const j of PEERS[i])if(v[j])m&=~(1<<(v[j]-1));cd[i]=m}return cd}
+
+/* ---------- risolutore e generatore ---------- */
+function solve(g,limit,rnd){ // conta le soluzioni fino a «limit»; tiene la prima
+  const a=g.slice(),rm=new Array(9).fill(0),cm=rm.slice(),bm=rm.slice();
+  for(let i=0;i<81;i++)if(a[i]){const x=1<<(a[i]-1);if((rm[R[i]]|cm[C[i]]|bm[B[i]])&x)return{count:0,sol:null};rm[R[i]]|=x;cm[C[i]]|=x;bm[B[i]]|=x}
+  let count=0,sol=null;
+  const rec=()=>{
+    let best=-1,bn=10,bmk=0;
+    for(let i=0;i<81;i++)if(!a[i]){const m=ALL&~(rm[R[i]]|cm[C[i]]|bm[B[i]]),n=pc(m);if(n<bn){bn=n;best=i;bmk=m;if(n<2)break}}
+    if(best<0){count++;if(!sol)sol=a.slice();return count>=limit}
+    if(!bn)return false;
+    const xs=[];for(let m=bmk;m;m&=m-1)xs.push(m&-m);if(rnd)shuffle(xs);
+    const r=R[best],c=C[best],b=B[best];
+    for(const x of xs){a[best]=dig(x);rm[r]|=x;cm[c]|=x;bm[b]|=x;
+      const stop=rec();rm[r]^=x;cm[c]^=x;bm[b]^=x;if(stop){a[best]=0;return true}}
+    a[best]=0;return false;
+  };
+  rec();return{count,sol};
+}
+function makePuzzle(target){ // griglia piena a caso, poi si tolgono coppie simmetriche finché la soluzione resta unica
+  const sol=solve(new Array(81).fill(0),1,true).sol,p=sol.slice();let giv=81;
+  for(const i of shuffle([...Array(41).keys()])){
+    const j=80-i,n=i===j?1:2;if(giv-n<target)continue;
+    const a=p[i],b=p[j];p[i]=p[j]=0;
+    if(solve(p,2,false).count===1)giv-=n;else{p[i]=a;p[j]=b}
+  }
+  return{puz:p,sol,giv};
+}
+function findSingle(v,cd,pref){ // il passo più semplice: una casella con un solo numero possibile, o un numero con un solo posto
+  const naked=i=>!v[i]&&cd[i]&&!(cd[i]&(cd[i]-1));
+  const hidden=(i,us)=>{for(const u of us)for(let m=cd[i];m;m&=m-1){const x=m&-m;if(UNITS[u].every(j=>j===i||!(cd[j]&x)))return{d:dig(x),u}}return null};
+  const all=i=>[18+B[i],R[i],9+C[i]];
+  if(pref>=0&&!v[pref]){const h=hidden(pref,all(pref));if(h)return{i:pref,...h};if(naked(pref))return{i:pref,d:dig(cd[pref]),u:-1}}
+  for(let i=0;i<81;i++)if(!v[i]){const h=hidden(i,[18+B[i]]);if(h)return{i,...h}}
+  for(let i=0;i<81;i++)if(naked(i))return{i,d:dig(cd[i]),u:-1};
+  for(let i=0;i<81;i++)if(!v[i]){const h=hidden(i,[R[i],9+C[i]]);if(h)return{i,...h}}
+  return null;
+}
+function advanced(cd){ // incroci (riquadro ↔ riga/colonna), coppie e terne nude, coppie nascoste
+  let ch=false;const el=(j,x)=>{if(cd[j]&x){cd[j]&=~x;ch=true}};
+  for(let b=0;b<9;b++){const U=UNITS[18+b];
+    for(let x=1;x<512;x<<=1){const ps=U.filter(j=>cd[j]&x);if(ps.length<2)continue;
+      if(ps.every(j=>R[j]===R[ps[0]]))for(const j of UNITS[R[ps[0]]])if(B[j]!==b)el(j,x);
+      if(ps.every(j=>C[j]===C[ps[0]]))for(const j of UNITS[9+C[ps[0]]])if(B[j]!==b)el(j,x)}}
+  if(ch)return true;
+  for(let u=0;u<18;u++){const U=UNITS[u];
+    for(let x=1;x<512;x<<=1){const ps=U.filter(j=>cd[j]&x);if(ps.length<2)continue;const b=B[ps[0]];
+      if(ps.every(j=>B[j]===b))for(const j of UNITS[18+b])if(!U.includes(j))el(j,x)}}
+  if(ch)return true;
+  for(const U of UNITS){const es=U.filter(j=>cd[j]);
+    for(let a=0;a<es.length;a++)for(let b=a+1;b<es.length;b++){const m2=cd[es[a]]|cd[es[b]];
+      if(pc(m2)===2)for(const j of es)if(j!==es[a]&&j!==es[b])el(j,m2);
+      for(let c=b+1;c<es.length;c++){const m3=m2|cd[es[c]];
+        if(pc(m3)===3)for(const j of es)if(j!==es[a]&&j!==es[b]&&j!==es[c])el(j,m3)}}
+    if(ch)return true}
+  for(const U of UNITS){const pos=[];for(let d=0;d<9;d++)pos.push(U.filter(j=>cd[j]&(1<<d)));
+    for(let d1=0;d1<9;d1++)if(pos[d1].length===2)for(let d2=d1+1;d2<9;d2++)
+      if(pos[d2].length===2&&pos[d2][0]===pos[d1][0]&&pos[d2][1]===pos[d1][1]){const keep=(1<<d1)|(1<<d2);
+        for(const j of pos[d1])if(cd[j]&~keep){cd[j]&=keep;ch=true}}
+    if(ch)return true}
+  return false;
+}
+function grade(p){ // risolve come una persona e dice quanto ragionamento serve
+  const v=p.slice(),cd=cands(v);let lvl=1;
+  for(let n=0;n<400;n++){
+    if(v.every(x=>x))return lvl;
+    const s=findSingle(v,cd,-1);
+    if(s){v[s.i]=s.d;cd[s.i]=0;const x=1<<(s.d-1);for(const j of PEERS[s.i])cd[j]&=~x;continue}
+    if(advanced(cd)){lvl=2;continue}
+    return 3;
+  }
+  return 3;
+}
+function generate(li){
+  // Esperto: fra le griglie del livello giusto si tiene quella con meno numeri dati (si cerca per circa mezzo secondo)
+  const lv=LV[li],t0=performance.now(),room=li===3?6:2;let best=null,top=null;
+  for(let k=0;k<400;k++){
+    const g=makePuzzle(lv.giv);g.grade=grade(g.puz);
+    if(g.grade===lv.grade&&g.giv<=lv.giv+room){
+      if(li<3)return g;
+      if(!top||g.giv<top.giv)top=g;
+      if(top.giv<=24||(k>=8&&performance.now()-t0>500))return top;
+      continue;
+    }
+    g.sc=Math.abs(g.grade-lv.grade)*100+Math.abs(g.giv-lv.giv);
+    if(!best||g.sc<best.sc)best=g;
+    if(performance.now()-t0>1800)break;
+  }
+  return top||best;
+}
+
+/* ---------- stato ---------- */
+let S=null,hist=[],sel=-1,noteMode=false,paused=false,muted=false,busy=false,dlgFn=null,tt=0,lastLv=1;
+let stats={};
+const cells=[],keys=[];
+function ls(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k));if(!TEST)localStorage.setItem(k,JSON.stringify(v))}catch(e){}return null}
+const two=n=>(n<10?'0':'')+n;
+const fmt=t=>{const h=t/3600|0,m=(t/60|0)%60,s=t%60;return h?`${h}:${two(m)}:${two(s)}`:`${two(m)}:${two(s)}`};
+function save(){if(S)ls(KEY,{S,hist:hist.slice(-200)})}
+
+/* ---------- suoni (generati, nessun file) ---------- */
+let AC=null,NB=null,gesto=false; // l'audio parte solo dopo il primo tocco, come vogliono i browser
+function audio(){
+  if(muted||TEST||!gesto)return null;
+  try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running')AC.resume()}catch(e){return null}
+  return AC;
+}
+function snd(type,delay,vol){
+  const a=audio();if(!a)return;
+  const t=a.currentTime+(delay||0),v=vol||1;
+  if(!NB){NB=a.createBuffer(1,a.sampleRate*.2,a.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+  const noise=(f,g,dur)=>{const s=a.createBufferSource();s.buffer=NB;s.connect(f).connect(g).connect(a.destination);s.start(t);s.stop(t+dur)};
+  const tone=(kind,f0,f1,g0,dur,when)=>{const o=a.createOscillator(),g=a.createGain(),w=t+(when||0);o.type=kind;
+    o.frequency.setValueAtTime(f0,w);o.frequency.exponentialRampToValueAtTime(f1,w+dur);
+    g.gain.setValueAtTime(.0001,w);g.gain.exponentialRampToValueAtTime(g0*v,w+.006);g.gain.exponentialRampToValueAtTime(.0001,w+dur);
+    o.connect(g).connect(a.destination);o.start(w);o.stop(w+dur+.02)};
+  if(type==='tap'){ // tocco di legno
+    const f=a.createBiquadFilter(),g=a.createGain();f.type='highpass';f.frequency.value=2200;
+    g.gain.setValueAtTime(.22*v,t);g.gain.exponentialRampToValueAtTime(.0001,t+.03);noise(f,g,.04);
+    tone('sine',420,210,.38,.1);
+  }else if(type==='note')tone('sine',1250,950,.12,.06);
+  else if(type==='erase'){
+    const f=a.createBiquadFilter(),g=a.createGain();f.type='bandpass';f.Q.value=.9;f.frequency.value=1400;
+    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.22*v,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.11);noise(f,g,.12);
+  }else if(type==='no')tone('sine',150,85,.3,.14);
+  else if(type==='unit'){tone('triangle',784,784,.16,.35);tone('triangle',1175,1175,.14,.45,.09)}
+  else if(type==='win')[523,659,784,1047,1319].forEach((f,i)=>tone('triangle',f,f,.2,.55,i*.13));
+}
+
+/* ---------- costruzione e disegno ---------- */
+function build(){
+  const bd=$('board');
+  for(let i=0;i<81;i++){
+    const e=document.createElement('div');let b='cell';
+    if(C[i]%3===2)b+=C[i]===8?' lc':' br';
+    if(R[i]%3===2)b+=R[i]===8?' lr':' bb';
+    e.className=e._b=b;e.dataset.i=i;bd.appendChild(e);cells.push(e);
+  }
+  for(let d=1;d<=9;d++){
+    const k=document.createElement('button');k.innerHTML=`<b>${d}</b><small></small>`;k.onclick=()=>input(d);
+    $('pad').appendChild(k);keys.push(k);
+  }
+}
+function measure(){
+  const a=$('area'),W=a.clientWidth,H=a.clientHeight,m=W<500?8:20;
+  let s=Math.min(W-m*2,H-m*2,720);s=Math.max(Math.floor(s/9)*9,162);
+  document.documentElement.style.setProperty('--s',s+'px');
+}
+function render(){
+  const sd=S&&sel>=0?S.val[sel]:0,clash=new Set(),cnt=new Array(10).fill(0);
+  if(S)for(let i=0;i<81;i++){const v=S.val[i];
+    if(v&&v===S.sol[i])cnt[v]++;
+    else if(v)for(const j of PEERS[i])if(S.val[j]===v)clash.add(j)}
+  for(let i=0;i<81;i++){
+    const e=cells[i],v=S?S.val[i]:0,given=S&&S.puz[i]>0;
+    let c=e._b;
+    if(v)c+=given?' g':' u';
+    if(v&&!given&&v!==S.sol[i])c+=' bad';
+    if(i===sel)c+=' sel';
+    else if(clash.has(i))c+=' clash';
+    else if(sd&&v===sd)c+=' same';
+    else if(sel>=0&&(R[i]===R[sel]||C[i]===C[sel]||B[i]===B[sel]))c+=' peer';
+    if(e.className!==c)e.className=c;
+    let h='';
+    if(v)h=`<span class="d">${v}</span>`;
+    else if(S&&S.notes[i]){h='<div class="n">';for(let d=1;d<=9;d++)h+=S.notes[i]&(1<<(d-1))?`<i${d===sd?' class="hl"':''}>${d}</i>`:'<i></i>';h+='</div>'}
+    if(e._h!==h){e.innerHTML=h;e._h=h}
+  }
+  for(let d=1;d<=9;d++){keys[d-1].lastChild.textContent=S?9-cnt[d]:'';keys[d-1].classList.toggle('done',!!S&&cnt[d]===9)}
+  hud();
+}
+function hud(){
+  $('lv').textContent=S?LV[S.lv].n:'—';$('tm').textContent=fmt(S?S.t:0);$('er').textContent=S?S.err:0;
+  $('undo').disabled=!hist.length||!S||S.won;
+  $('notes').classList.toggle('on',noteMode);$('nl').textContent=noteMode?'Note: sì':'Note: no';
+  document.body.classList.toggle('notes',noteMode);
+}
+function after(){save();render()}
+function toast(m){const e=$('toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),3400)}
+function ask(title,html,ok,no,fn,levels){
+  $('dt').textContent=title;$('dp').innerHTML=html;$('dp').hidden=!html;
+  $('dok').textContent=ok||'';$('dok').hidden=!ok;$('dno').textContent=no||'';$('dno').hidden=!no;
+  const L=$('dl');L.innerHTML='';L.hidden=!levels;
+  if(levels)LV.forEach((l,li)=>{
+    const s=stats[l.k],b=document.createElement('button');if(li===lastLv)b.className='last';
+    b.innerHTML=`<span>${l.n}</span><small>${s&&s.vinte?`vinte ${s.vinte} · record ${fmt(s.record)}`:l.d}</small>`;
+    b.onclick=()=>{$('dlg').hidden=true;startLevel(li)};L.appendChild(b);
+  });
+  if(levels){const h=document.createElement('button');h.className='how';
+    h.innerHTML=$('help-btn').innerHTML+'<span>Come si gioca</span>';h.onclick=showHelp;L.appendChild(h)}
+  dlgFn=fn;$('dlg').hidden=false;
+}
+function showHelp(){$('help').hidden=false;$('help').querySelector('.hb').scrollTop=0;snd('note')}
+function hideHelp(){$('help').hidden=true}
+
+/* ---------- animazioni ---------- */
+const flashK=[{boxShadow:'inset 0 0 0 99px rgba(201,164,92,.8)'},{boxShadow:'inset 0 0 0 99px rgba(201,164,92,0)'}];
+function anim(e,k,o){if(e&&e.animate&&!TEST)try{e.animate(k,o)}catch(_){}}
+function wiggle(i){anim(cells[i].firstElementChild||cells[i],[{translate:'0'},{translate:'-8% 0'},{translate:'8% 0'},{translate:'0'}],{duration:200,iterations:2})}
+function glow(i){anim(cells[i],flashK,{duration:900,easing:'ease-out'})}
+function pop(i){anim(cells[i].firstElementChild,[{scale:'.4',opacity:0},{scale:'1.15',opacity:1,offset:.6},{scale:'1'}],{duration:260,easing:'ease-out'})}
+function flashUnits(i){
+  const us=[R[i],9+C[i],18+B[i]].filter(u=>UNITS[u].every(j=>S.val[j]===S.sol[j]));
+  if(!us.length)return;
+  snd('unit',.08);const seen=new Set();
+  for(const u of us)for(const j of UNITS[u]){if(seen.has(j))continue;seen.add(j);
+    anim(cells[j],flashK,{duration:650,delay:(Math.abs(R[j]-R[i])+Math.abs(C[j]-C[i]))*45,easing:'ease-out'})}
+}
+function wave(){for(let i=0;i<81;i++){const dl=(R[i]+C[i])*40;
+  anim(cells[i],flashK,{duration:700,delay:dl,easing:'ease-out'});
+  anim(cells[i].firstElementChild,[{scale:'1'},{scale:'1.3'},{scale:'1'}],{duration:500,delay:dl,easing:'ease-in-out'})}}
+function enter(){for(let i=0;i<81;i++)if(S.puz[i])
+  anim(cells[i].firstElementChild,[{opacity:0,scale:'.5'},{opacity:1,scale:'1'}],{duration:380,delay:(R[i]+C[i])*22+Math.random()*60,easing:'cubic-bezier(.2,.8,.25,1)',fill:'backwards'})}
+function confetti(){
+  const cv=$('fx'),x=cv.getContext('2d'),dpr=Math.min(devicePixelRatio||1,2);cv.hidden=false;
+  const W=cv.clientWidth||innerWidth,H=cv.clientHeight||innerHeight;
+  cv.width=W*dpr;cv.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);
+  const col=['#c9a45c','#f9f6f0','#b8322a','#a57843','#e6cf9a'];
+  const P=Array.from({length:150},()=>({x:Math.random()*W,y:-20-Math.random()*H*.7,vx:(Math.random()-.5)*2.4,vy:2+Math.random()*3.5,
+    s:6+Math.random()*7,a:Math.random()*6.3,va:(Math.random()-.5)*.3,c:col[Math.random()*col.length|0]}));
+  const t0=performance.now();
+  (function f(t){
+    x.clearRect(0,0,W,H);
+    for(const p of P){p.x+=p.vx;p.y+=p.vy;p.a+=p.va;x.save();x.translate(p.x,p.y);x.rotate(p.a);x.fillStyle=p.c;
+      x.fillRect(-p.s/2,-p.s/4,p.s,p.s/2*Math.abs(Math.cos(p.a*1.3))+1);x.restore()}
+    if(t-t0<5000)requestAnimationFrame(f);else{x.clearRect(0,0,W,H);cv.hidden=true}
+  })(t0);
+}
+
+/* ---------- partita ---------- */
+function newGame(g,li){
+  S={lv:li,puz:g.puz,sol:g.sol,val:g.puz.slice(),notes:new Array(81).fill(0),err:0,hints:0,t:0,won:false};
+  hist=[];sel=-1;noteMode=false;setPause(false);after();enter();
+  for(let k=0;k<4;k++)snd('note',.1+k*.09,.8);
+}
+function inCorso(){return S&&!S.won&&S.val.some((v,i)=>v&&!S.puz[i])}
+function startLevel(li){
+  if(inCorso()){const s=stats[LV[S.lv].k]||(stats[LV[S.lv].k]={vinte:0,giocate:0,record:0});s.giocate++;ls(SKEY,stats)}
+  lastLv=li;ls(LKEY,li);busy=true;toast('Preparo la griglia…');
+  setTimeout(()=>{newGame(generate(li),li);busy=false;$('toast').classList.remove('on')},40);
+}
+function chooseLevel(){
+  if(busy)return;
+  ask('Nuova partita',inCorso()?'La partita in corso verrà abbandonata.':'',null,S?(S.won?'Chiudi':'Continuo'):null,null,true);
+}
+function win(){
+  S.won=true;setPause(false);sel=-1;
+  const s=stats[LV[S.lv].k]||(stats[LV[S.lv].k]={vinte:0,giocate:0,record:0});
+  s.vinte++;s.giocate++;const rec=!s.record||S.t<s.record;if(rec)s.record=S.t;
+  ls(SKEY,stats);after();
+  if(TEST)return;
+  wave();snd('win',.35);setTimeout(confetti,450);
+  const m=S;
+  setTimeout(()=>ask('Hai vinto!',`${LV[m.lv].n} in <b>${fmt(m.t)}</b>${rec&&s.vinte>1?' · <b>nuovo record</b>':''}`
+    +`<br>Errori <b>${m.err}</b> · Aiuti <b>${m.hints}</b> · Vinte a questo livello <b>${s.vinte}</b>`,'Nuova partita','Chiudi',chooseLevel),1700);
+}
+function snap(){hist.push(S.val.join('')+'|'+S.notes.join(','));if(hist.length>300)hist.shift()}
+function blocked(){if(!S||S.won||busy)return true;if(paused){setPause(false);return true}return false}
+function commit(i,d){ // numero giusto: tolto dalle note dei vicini, festa se chiude riga, colonna o riquadro
+  S.val[i]=d;S.notes[i]=0;const x=1<<(d-1);for(const j of PEERS[i])S.notes[j]&=~x;
+  snd('tap');after();pop(i);
+  if(S.val.every((v,j)=>v===S.sol[j]))win();else flashUnits(i);
+}
+function input(d){
+  if(blocked())return;
+  if(sel<0){toast('Tocca prima una casella.');return}
+  if(S.puz[sel]){snd('no');wiggle(sel);return}
+  if(noteMode){
+    if(S.val[sel]){snd('no');wiggle(sel);return}
+    snap();S.notes[sel]^=1<<(d-1);snd('note');after();return;
+  }
+  if(S.val[sel]===d){erase();return}
+  snap();
+  if(d!==S.sol[sel]){S.val[sel]=d;S.notes[sel]=0;S.err++;snd('no');after();wiggle(sel);return}
+  commit(sel,d);
+}
+function erase(){
+  if(blocked())return;
+  if(sel<0||S.puz[sel]||!(S.val[sel]||S.notes[sel])){snd('no');if(sel>=0)wiggle(sel);return}
+  snap();if(S.val[sel])S.val[sel]=0;else S.notes[sel]=0;snd('erase');after();
+}
+function undo(){
+  if(blocked()||!hist.length)return;
+  const [v,n]=hist.pop().split('|');S.val=[...v].map(Number);S.notes=n.split(',').map(Number);snd('erase');after();
+}
+function toggleNotes(){noteMode=!noteMode;snd('note');hud()}
+function hint(){
+  if(blocked())return;
+  // prima i numeri sbagliati
+  let w=sel>=0&&S.val[sel]&&S.val[sel]!==S.sol[sel]?sel:S.val.findIndex((v,i)=>v&&v!==S.sol[i]);
+  if(w>=0){snap();S.val[w]=0;S.hints++;sel=w;snd('erase');after();glow(w);toast('Questo numero era sbagliato: l’ho tolto.');return}
+  const cd=cands(S.val);let st=findSingle(S.val,cd,sel),why;
+  if(st){
+    why=st.u<0?`Qui va il ${st.d}: è l’unico numero che manca a riga, colonna e riquadro.`
+      :st.u>=18?`In questo riquadro il ${st.d} può andare solo qui.`
+      :st.u>=9?`Nella colonna ${st.u-8} il ${st.d} può andare solo qui.`:`Nella riga ${st.u+1} il ${st.d} può andare solo qui.`;
+  }else{
+    let i=sel>=0&&!S.val[sel]?sel:-1;
+    if(i<0){let bn=10;for(let j=0;j<81;j++)if(!S.val[j]&&pc(cd[j])<bn){bn=pc(cd[j]);i=j}}
+    st={i,d:S.sol[i]};why=`Qui va il ${st.d}: per trovarlo serviva un ragionamento sulle coppie di candidati.`;
+  }
+  snap();S.hints++;sel=st.i;commit(st.i,st.d);glow(st.i);if(!S.won)toast(why);
+}
+function setPause(p){
+  paused=!!p&&!!S&&!S.won;$('board').classList.toggle('hide',paused);$('veil').hidden=!paused;$('pause').classList.toggle('on',paused);
+}
+
+/* ---------- dito, mouse e tastiera ---------- */
+$('board').addEventListener('pointerdown',e=>{
+  if(busy||e.button>0)return;
+  if(paused){setPause(false);return}
+  const c=e.target.closest('.cell');if(!c)return;
+  sel=+c.dataset.i;render();
+});
+$('play').onclick=()=>setPause(false);
+$('help-btn').onclick=showHelp;$('hok').onclick=hideHelp;
+$('help').addEventListener('click',e=>{if(e.target===$('help'))hideHelp()});
+$('pause').onclick=()=>{if(S&&!S.won){setPause(!paused);snd('note')}};
+$('new').onclick=chooseLevel;$('undo').onclick=undo;$('erase').onclick=erase;$('notes').onclick=toggleNotes;$('hint').onclick=hint;
+$('snd').onclick=()=>{muted=!muted;ls(MKEY,muted);$('snd').classList.toggle('off',muted);snd('tap')};
+$('dok').onclick=()=>{$('dlg').hidden=true;if(dlgFn)dlgFn()};
+$('dno').onclick=()=>{$('dlg').hidden=true};
+addEventListener('keydown',e=>{
+  if(e.metaKey&&e.key!=='z'||e.altKey)return;
+  if(!$('help').hidden){if(e.key==='Escape'||e.key==='Enter'||e.key==='?'){hideHelp();e.preventDefault()}return}
+  if(e.key==='?'){showHelp();e.preventDefault();return}
+  if(!$('dlg').hidden){if(e.key==='Escape'&&!$('dno').hidden)$('dno').click();return}
+  const k=e.key;let used=true;
+  if(k>='1'&&k<='9')input(+k);
+  else if(k==='Backspace'||k==='Delete'||k==='0')erase();
+  else if(k.startsWith('Arrow')){
+    if(sel<0)sel=40;else{let r=R[sel],c=C[sel];
+      if(k==='ArrowUp')r=(r+8)%9;if(k==='ArrowDown')r=(r+1)%9;if(k==='ArrowLeft')c=(c+8)%9;if(k==='ArrowRight')c=(c+1)%9;sel=r*9+c}
+    render();
+  }
+  else if(k==='n'||k==='N')toggleNotes();
+  else if((k==='z'||k==='Z')&&(e.metaKey||e.ctrlKey))undo();
+  else if(k==='h'||k==='H')hint();
+  else if(k===' ')$('pause').click();
+  else used=false;
+  if(used)e.preventDefault();
+});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+document.addEventListener('contextmenu',e=>e.preventDefault());
+['pointerdown','pointerup','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,()=>{gesto=true;audio()},{capture:true,passive:true}));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){if(S&&!S.won&&!busy)setPause(true);save()}});
+setInterval(()=>{
+  if(S&&!S.won&&!paused&&!busy&&$('dlg').hidden&&$('help').hidden&&document.visibilityState==='visible'){S.t++;$('tm').textContent=fmt(S.t);if(S.t%5===0)save()}
+},1000);
+
+/* ---------- avvio ---------- */
+/* App aggiunta alla Home di iPhone: a volte iOS lascia vuota una striscia in fondo, alta quanto la barra dell'ora.
+   In quel caso il gioco si allunga fino al bordo dello schermo. Nel browser, e su iPad affiancato, non cambia nulla. */
+function fullH(){
+  const b=document.body;b.style.height='';
+  if(!navigator.standalone)return;
+  const lo=Math.min(screen.width,screen.height),hi=Math.max(screen.width,screen.height),
+    por=innerHeight>=innerWidth,sw=por?lo:hi,sh=por?hi:lo,gap=sh-innerHeight;
+  if(Math.abs(innerWidth-sw)<2&&gap>0&&gap<=70)b.style.height=sh+'px';
+}
+fullH();addEventListener('resize',fullH);addEventListener('orientationchange',()=>setTimeout(fullH,300));
+build();measure();new ResizeObserver(measure).observe($('area'));
+stats=ls(SKEY)||{};muted=!!ls(MKEY);$('snd').classList.toggle('off',muted);
+{const l=ls(LKEY);if(l>=0&&l<4)lastLv=l}
+{const d=ls(KEY),s=d&&d.S;
+  if(s&&[s.puz,s.sol,s.val,s.notes].every(a=>Array.isArray(a)&&a.length===81)&&LV[s.lv]){S=s;hist=Array.isArray(d.hist)?d.hist:[]}}
+render();
+if(!S&&!TEST)chooseLevel();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* prova automatica: aprire la pagina con ?test */
+if(TEST){
+  let err='';const log=[];
+  const okGrid=g=>UNITS.every(U=>new Set(U.map(i=>g[i])).size===9&&U.every(i=>g[i]>=1&&g[i]<=9));
+  // 1. il generatore: soluzione unica, numeri dati coerenti, livello giusto
+  for(let li=0;li<4&&!err;li++)for(let k=0;k<5&&!err;k++){
+    const t0=performance.now(),g=generate(li),ms=performance.now()-t0,sv=solve(g.puz,2,false);
+    log.push(`${LV[li].n}: ${g.giv} numeri dati, grado ${g.grade}${g.grade!==LV[li].grade?' (ripiego)':''}, ${ms|0} ms`);
+    if(sv.count!==1)err='soluzione non unica';
+    else if(sv.sol.join('')!==g.sol.join(''))err='soluzione diversa da quella attesa';
+    else if(!okGrid(g.sol))err='griglia finale non valida';
+    else if(g.puz.some((x,i)=>x&&x!==g.sol[i]))err='numeri dati sbagliati';
+    else if(li<3&&g.grade!==LV[li].grade)err='livello sbagliato: '+LV[li].n;
+  }
+  // 2. una partita intera: un errore e «Annulla» in ogni casella, poi il numero giusto
+  if(!err){newGame(generate(0),0);const vuote=[...Array(81).keys()].filter(i=>!S.puz[i]);
+    for(const i of vuote){sel=i;const w=S.sol[i]%9+1;input(w);if(S.val[i]!==w){err='numero non inserito';break}
+      undo();if(S.val[i]){err='annulla non funziona';break}input(S.sol[i])}
+    if(!err&&!S.won)err='vittoria non riconosciuta';
+    if(!err&&S.err!==vuote.length)err='errori contati male';
+    if(!err){input(5);if(S.val.join('')!==S.sol.join(''))err='mossa accettata a partita finita'}}
+  // 3. le note: si mettono, si tolgono, spariscono dai vicini quando si mette il numero
+  if(!err){newGame(generate(1),1);const i=S.puz.findIndex(x=>!x);sel=i;noteMode=true;input(3);input(5);input(7);input(7);
+    if(S.notes[i]!==((1<<2)|(1<<4)))err='note sbagliate';noteMode=false;
+    const j=PEERS[i].find(j=>!S.puz[j]&&S.sol[j]===3);
+    if(!err&&j!==undefined){sel=j;input(3);if(S.notes[i]&4)err='nota non tolta dai vicini'}
+    if(!err){sel=i;erase();if(S.notes[i])err='cancella non toglie le note'}}
+  // 4. «Aiuto» chiude da solo ogni livello, anche partendo da un numero sbagliato
+  for(let li=0;li<4&&!err;li++){newGame(generate(li),li);
+    const e=S.puz.findIndex(x=>!x);sel=e;input(S.sol[e]%9+1);sel=-1;
+    let n=0;while(!S.won&&n++<120)hint();
+    if(!S.won)err='gli aiuti non chiudono la partita ('+LV[li].n+')';
+    else if(S.val.join('')!==S.sol.join(''))err='gli aiuti sbagliano';}
+  // 5. salvataggio: lo stato si ricostruisce identico
+  if(!err){const copia=JSON.parse(JSON.stringify({S,hist}));if(copia.S.val.join('')!==S.val.join(''))err='salvataggio'}
+  document.title=err?'TEST KO: '+err:'TEST OK';
+  $('log').textContent=log.join('\n');
+}
+</script>
+</body>
+</html>
