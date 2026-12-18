@@ -13,7 +13,9 @@
 <title>Sudoku</title>
 <style>
 :root{--s:360px;--c:calc(var(--s)/9);--ink:#1e1e1e;--ivory:#f9f6f0;--gold:#c9a45c;--bronze:#86601f;--red:#b8322a;
-  --ui:-apple-system,system-ui,"Helvetica Neue",sans-serif;--serif:Didot,"Bodoni 72",Georgia,serif}
+  --ui:-apple-system,system-ui,"Helvetica Neue",sans-serif;--serif:Didot,"Bodoni 72",Georgia,serif;
+  /* numeri del giocatore e del tastierino: carattere diritto e molto leggibile */
+  --num:"Avenir Next","Avenir","Segoe UI",Roboto,system-ui,sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 /* Il colore pieno sotto la sfumatura serve a Safari su iPhone: lo usa per la fascia sotto la barra in basso,
@@ -45,14 +47,14 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 #board{position:relative;width:var(--s);height:var(--s);display:grid;grid-template:repeat(9,1fr)/repeat(9,1fr);
   background:var(--ivory);border-radius:10px;overflow:hidden;touch-action:none;
   box-shadow:0 0 0 1.5px var(--gold),0 14px 40px rgba(0,0,0,.55)}
-.cell{position:relative;display:grid;place-items:center;min-width:0;min-height:0;color:var(--ink);
+.cell{position:relative;display:grid;place-items:center;min-width:0;min-height:0;color:var(--bronze);
   border-right:1px solid rgba(30,30,30,.16);border-bottom:1px solid rgba(30,30,30,.16);
-  font:400 calc(var(--c)*.66)/1 var(--serif);transition:background-color .15s}
+  font:500 calc(var(--c)*.6)/1 var(--ui);transition:background-color .15s}
 .cell.br{border-right:2px solid rgba(30,30,30,.78)}
 .cell.bb{border-bottom:2px solid rgba(30,30,30,.78)}
 .cell.lc{border-right:0}.cell.lr{border-bottom:0}
 .cell .d{display:block}
-.cell.u{color:var(--bronze);font:500 calc(var(--c)*.6)/1 var(--ui)}
+.cell.u{color:var(--ink);font:600 calc(var(--c)*.74)/1 var(--num)}
 .cell.peer{background:#f0e8d5}
 .cell.same{background:#e7d3a2}
 .cell.clash{background:#f3d9d2}
@@ -82,7 +84,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 #pad button{height:clamp(54px,8.6vh,74px);min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
   border:0;border-radius:12px;background:none;color:var(--ivory);padding:0;transition:opacity .2s}
 #pad button:active{background:rgba(201,164,92,.18)}
-#pad b{font:400 clamp(28px,4.3vh,36px)/1 var(--serif);transition:color .2s,font-size .2s}
+#pad b{font:600 clamp(27px,4.1vh,34px)/1 var(--num);transition:color .2s,font-size .2s}
 #pad small{font:500 10px/1 var(--ui);color:#8d877c;font-variant-numeric:tabular-nums}
 #pad button.done{opacity:.2;pointer-events:none}
 body.notes #pad b{color:var(--gold);font-size:22px}
@@ -120,9 +122,9 @@ body.notes #pad b{color:var(--gold);font-size:22px}
 .hb li{margin:0 0 6px}
 .hb b{color:var(--ivory);font-weight:600}
 .hb .k{display:inline-grid;place-items:center;width:1.45em;height:1.45em;border-radius:4px;background:var(--ivory);vertical-align:-.32em;
-  margin:0 1px;font:400 1.05em/1 var(--serif);color:var(--ink)}
-.hb .k.u{color:var(--bronze);font:500 .95em/1 var(--ui)}
-.hb .k.bad{background:#f6e0d9;color:var(--red);font:500 .95em/1 var(--ui)}
+  margin:0 1px;font:500 .95em/1 var(--ui);color:var(--bronze)}
+.hb .k.u{color:var(--ink);font:600 1.12em/1 var(--num)}
+.hb .k.bad{background:#f6e0d9;color:var(--red);font:600 1.12em/1 var(--num)}
 .hb .k.cl{background:#f3d9d2}
 .hb .k.nt{font:500 .6em/1 var(--ui);width:2.55em;height:2.55em;vertical-align:-.55em;color:#6f685d;letter-spacing:.08em}
 #help .btns{display:flex;justify-content:center;padding:12px 22px 18px;border-top:1px solid rgba(201,164,92,.22)}
@@ -138,7 +140,7 @@ body.notes #pad b{color:var(--gold);font-size:22px}
   header{padding-top:16px}h1{font-size:22px}#stats{font-size:14px;gap:22px}
   #tools{gap:14px}#tools button{font-size:13px}#tools svg.i{width:28px;height:28px}
   #pad{max-width:760px;width:100%;justify-self:center;gap:6px;padding-bottom:16px}
-  #pad button{height:76px}#pad b{font-size:40px}#pad small{font-size:12px}
+  #pad button{height:76px}#pad b{font-size:38px}#pad small{font-size:12px}
   body.notes #pad b{font-size:28px}
   #toast{bottom:calc(env(safe-area-inset-bottom) + 200px)}
 }
@@ -186,7 +188,7 @@ body.notes #pad b{color:var(--gold);font-size:22px}
       Ogni partita ha <b>una sola soluzione</b> e ci si arriva ragionando: non serve mai tirare a indovinare.</p>
     <h3>Mettere un numero</h3>
     <p>Tocca una casella vuota, poi il numero in basso. Per toglierlo tocca <b>Cancella</b>, oppure di nuovo lo stesso numero.
-      I numeri dati all'inizio <span class="k">7</span> non si possono cambiare; quelli che metti tu <span class="k u">7</span> sono color bronzo.</p>
+      I numeri dati all'inizio <span class="k">7</span> sono color oro e non si possono cambiare; quelli che metti tu <span class="k u">7</span> sono neri e più grandi.</p>
     <h3>Cosa ti aiuta a vedere</h3>
     <ul>
       <li>Toccando una casella si colorano la sua riga, la sua colonna e il suo riquadro; in oro si accendono gli stessi numeri nel resto della griglia.</li>
@@ -537,6 +539,7 @@ function undo(){
   const [v,n]=hist.pop().split('|');S.val=[...v].map(Number);S.notes=n.split(',').map(Number);snd('erase');after();
 }
 function toggleNotes(){noteMode=!noteMode;snd('note');hud()}
+const art=d=>d===1||d===8?'l’'+d:'il '+d; // «l’8», «l’1», «il 5»
 function hint(){
   if(blocked())return;
   // prima i numeri sbagliati
@@ -544,13 +547,13 @@ function hint(){
   if(w>=0){snap();S.val[w]=0;S.hints++;sel=w;snd('erase');after();glow(w);toast('Questo numero era sbagliato: l’ho tolto.');return}
   const cd=cands(S.val);let st=findSingle(S.val,cd,sel),why;
   if(st){
-    why=st.u<0?`Qui va il ${st.d}: è l’unico numero che manca a riga, colonna e riquadro.`
-      :st.u>=18?`In questo riquadro il ${st.d} può andare solo qui.`
-      :st.u>=9?`Nella colonna ${st.u-8} il ${st.d} può andare solo qui.`:`Nella riga ${st.u+1} il ${st.d} può andare solo qui.`;
+    why=st.u<0?`Qui va ${art(st.d)}: è l’unico numero che manca a riga, colonna e riquadro.`
+      :st.u>=18?`In questo riquadro ${art(st.d)} può andare solo qui.`
+      :st.u>=9?`Nella colonna ${st.u-8} ${art(st.d)} può andare solo qui.`:`Nella riga ${st.u+1} ${art(st.d)} può andare solo qui.`;
   }else{
     let i=sel>=0&&!S.val[sel]?sel:-1;
     if(i<0){let bn=10;for(let j=0;j<81;j++)if(!S.val[j]&&pc(cd[j])<bn){bn=pc(cd[j]);i=j}}
-    st={i,d:S.sol[i]};why=`Qui va il ${st.d}: per trovarlo serviva un ragionamento sulle coppie di candidati.`;
+    st={i,d:S.sol[i]};why=`Qui va ${art(st.d)}: per trovarlo serviva un ragionamento sulle coppie di candidati.`;
   }
   snap();S.hints++;sel=st.i;commit(st.i,st.d);glow(st.i);if(!S.won)toast(why);
 }
