@@ -65,6 +65,11 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 .cell.u.sel:not(.bad),.cell.u.same:not(.bad){color:#6a4b12}
 .cell.bad{color:var(--red)}
 .cell.bad:not(.sel){background:#f6e0d9}
+/* il suggerimento dell'aiuto: casella e numero lampeggiano, ma il numero non è ancora messo */
+.cell.tip{animation:tipb 1.1s ease-in-out infinite alternate}
+.cell.tip .d{animation:tipd 1.1s ease-in-out infinite alternate}
+@keyframes tipb{from{background-color:#f9f6f0}to{background-color:#dcb45c}}
+@keyframes tipd{from{opacity:.12}to{opacity:.9}}
 .n{position:absolute;inset:5%;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);
   font:500 calc(var(--c)*.25)/1 var(--ui);color:#6f685d}
 .n i{font-style:normal;display:grid;place-items:center}
@@ -210,7 +215,7 @@ body.notes #pad b{color:var(--gold);font-size:22px}
       <li><b>Annulla</b>: torna indietro di una mossa, anche più volte.</li>
       <li><b>Cancella</b>: toglie il numero o le note della casella.</li>
       <li><b>Note</b>: scrivi a matita, come sopra.</li>
-      <li><b>Aiuto</b>: se c'è un numero sbagliato lo toglie; altrimenti mette il prossimo numero più facile da trovare e ti dice perché va lì. Gli aiuti usati vengono contati.</li>
+      <li><b>Aiuto</b>: se c'è un numero sbagliato lo toglie; altrimenti fa lampeggiare la casella più facile da trovare, con il numero suggerito, e ti dice perché va lì. Il numero lo metti tu: finché non lo tocchi in basso, la casella resta vuota. Per mandare via il suggerimento tocca un'altra casella. Gli aiuti usati vengono contati.</li>
     </ul>
     <h3>I livelli</h3>
     <ul>
@@ -350,7 +355,7 @@ function generate(li){
 }
 
 /* ---------- stato ---------- */
-let S=null,hist=[],sel=-1,noteMode=false,paused=false,muted=false,busy=false,dlgFn=null,tt=0,lastLv=1;
+let S=null,hist=[],sel=-1,tip=null,noteMode=false,paused=false,muted=false,busy=false,dlgFn=null,tt=0,lastLv=1;
 let stats={};
 const cells=[],keys=[];
 function ls(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k));if(!TEST)localStorage.setItem(k,JSON.stringify(v))}catch(e){}return null}
@@ -411,6 +416,7 @@ function measure(){
   document.documentElement.style.setProperty('--s',s+'px');
 }
 function render(){
+  if(tip&&(!S||S.won||sel!==tip.i||S.val[tip.i]))tip=null; // il suggerimento vale finché si resta su quella casella vuota
   const sd=S&&sel>=0?S.val[sel]:0,clash=new Set(),cnt=new Array(10).fill(0);
   if(S)for(let i=0;i<81;i++){const v=S.val[i];
     if(v&&v===S.sol[i])cnt[v]++;
@@ -420,13 +426,14 @@ function render(){
     let c=e._b;
     if(v)c+=given?' g':' u';
     if(v&&!given&&v!==S.sol[i])c+=' bad';
+    const t=tip&&tip.i===i;if(t)c+=' u tip';
     if(i===sel)c+=' sel';
     else if(clash.has(i))c+=' clash';
     else if(sd&&v===sd)c+=' same';
     else if(sel>=0&&(R[i]===R[sel]||C[i]===C[sel]||B[i]===B[sel]))c+=' peer';
     if(e.className!==c)e.className=c;
     let h='';
-    if(v)h=`<span class="d">${v}</span>`;
+    if(v||t)h=`<span class="d">${v||tip.d}</span>`;
     else if(S&&S.notes[i]){h='<div class="n">';for(let d=1;d<=9;d++)h+=S.notes[i]&(1<<(d-1))?`<i${d===sd?' class="hl"':''}>${d}</i>`:'<i></i>';h+='</div>'}
     if(e._h!==h){e.innerHTML=h;e._h=h}
   }
@@ -502,7 +509,7 @@ function confetti(){
 /* ---------- partita ---------- */
 function newGame(g,li){
   S={lv:li,puz:g.puz,sol:g.sol,val:g.puz.slice(),notes:new Array(81).fill(0),err:0,hints:0,t:0,won:false};
-  hist=[];sel=-1;noteMode=false;setPause(false);after();enter();
+  hist=[];sel=-1;tip=null;noteMode=false;setPause(false);after();enter();
   for(let k=0;k<4;k++)snd('note',.1+k*.09,.8);
 }
 function inCorso(){return S&&!S.won&&S.val.some((v,i)=>v&&!S.puz[i])}
@@ -537,6 +544,7 @@ function input(d){
   if(blocked())return;
   if(sel<0){toast('Tocca prima una casella.');return}
   if(S.puz[sel]){snd('no');wiggle(sel);return}
+  tip=null;
   if(noteMode){
     if(S.val[sel]){snd('no');wiggle(sel);return}
     snap();S.notes[sel]^=1<<(d-1);snd('note');after();return;
@@ -548,6 +556,7 @@ function input(d){
 }
 function erase(){
   if(blocked())return;
+  if(tip){tip=null;snd('erase');render();return}
   if(sel<0||S.puz[sel]||!(S.val[sel]||S.notes[sel])){snd('no');if(sel>=0)wiggle(sel);return}
   snap();if(S.val[sel])S.val[sel]=0;else S.notes[sel]=0;snd('erase');after();
 }
@@ -557,7 +566,7 @@ function undo(){
 }
 function toggleNotes(){noteMode=!noteMode;snd('note');hud()}
 const art=d=>d===1||d===8?'l’'+d:'il '+d; // «l’8», «l’1», «il 5»
-function hint(){
+function hint(){ // suggerisce il prossimo numero facendolo lampeggiare: a metterlo è il giocatore
   if(blocked())return;
   // prima i numeri sbagliati
   let w=sel>=0&&S.val[sel]&&S.val[sel]!==S.sol[sel]?sel:S.val.findIndex((v,i)=>v&&v!==S.sol[i]);
@@ -572,7 +581,8 @@ function hint(){
     if(i<0){let bn=10;for(let j=0;j<81;j++)if(!S.val[j]&&pc(cd[j])<bn){bn=pc(cd[j]);i=j}}
     st={i,d:S.sol[i]};why=`Qui va ${art(st.d)}: per trovarlo serviva un ragionamento sulle coppie di candidati.`;
   }
-  snap();S.hints++;sel=st.i;commit(st.i,st.d);glow(st.i);if(!S.won)toast(why);
+  if(!tip||tip.i!==st.i)S.hints++; // richiesto di nuovo sulla stessa casella: non conta due volte
+  sel=st.i;tip={i:st.i,d:st.d};snd('note');after();toast(why);
 }
 function setPause(p){
   paused=!!p&&!!S&&!S.won;$('board').classList.toggle('hide',paused);$('veil').hidden=!paused;$('pause').classList.toggle('on',paused);
@@ -668,10 +678,17 @@ if(TEST){
     const j=PEERS[i].find(j=>!S.puz[j]&&S.sol[j]===3);
     if(!err&&j!==undefined){sel=j;input(3);if(S.notes[i]&4)err='nota non tolta dai vicini'}
     if(!err){sel=i;erase();if(S.notes[i])err='cancella non toglie le note'}}
-  // 4. «Aiuto» chiude da solo ogni livello, anche partendo da un numero sbagliato
+  // 4. «Aiuto» suggerisce senza compilare; seguendolo si chiude ogni livello, anche partendo da un numero sbagliato
   for(let li=0;li<4&&!err;li++){newGame(generate(li),li);
     const e=S.puz.findIndex(x=>!x);sel=e;input(S.sol[e]%9+1);sel=-1;
-    let n=0;while(!S.won&&n++<120)hint();
+    let n=0;while(!S.won&&!err&&n++<120){
+      const prima=S.val.join('');hint();if(!tip)continue; // il primo aiuto toglie lo sbaglio
+      const a=S.hints,{i,d}=tip;hint();
+      if(S.val.join('')!==prima)err='l’aiuto compila da solo la casella';
+      else if(!cells[i].classList.contains('tip')||cells[i].textContent!==String(d))err='il suggerimento non si vede';
+      else if(S.hints!==a||tip.i!==i)err='aiuto ripetuto contato due volte';
+      else{input(d);if(tip||S.val[i]!==d)err='il numero suggerito non si mette'}}
+    if(err)break;
     if(!S.won)err='gli aiuti non chiudono la partita ('+LV[li].n+')';
     else if(S.val.join('')!==S.sol.join(''))err='gli aiuti sbagliano';}
   // 5. suoni della festa: accordo per riga/colonna/riquadro, campanella per i nove numeri uguali

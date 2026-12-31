@@ -1,5 +1,5 @@
 // Sudoku: funziona anche senza rete. Con la rete prende sempre la versione nuova.
-const C = 'sudoku-3';
+const C = 'sudoku-4';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(C).then(c => c.addAll(['./', './index.html', './icona.png'])));
   self.skipWaiting();
